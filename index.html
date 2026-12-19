@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Carnet de Sarah">
+<meta name="theme-color" content="#FBF6EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1E1A17" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<title>Le Carnet de Sarah</title>
+<meta name="claude:search" content="Carnet de recettes de pâtisserie installable sur iPhone. On parcourt ses recettes par catégorie, on ajuste le nombre de parts, on cuisine étape par étape avec minuteur, et on colle des recettes manuscrites transcrites par Claude. Style livre de recettes, fond crème et rose.">
+<style>
+:root{
+  --bg:#FBF6EF;--card:#FFFFFF;--ink:#2B2320;--muted:#8A7C72;--line:#EADFD3;
+  --accent:#C2606A;--accent-ink:#FFFFFF;--soft:#F6E4E1;--gold:#B8914A;
+  --serif:"New York","Iowan Old Style",ui-serif,Georgia,"Times New Roman",serif;
+  --sans:-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,sans-serif;
+  --r:18px;--shadow:0 1px 2px rgba(60,40,30,.06),0 6px 18px rgba(60,40,30,.07);
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#1E1A17;--card:#2A2420;--ink:#F3EAE0;--muted:#A99B8F;--line:#3B332D;
+  --accent:#E08991;--accent-ink:#2A1A1B;--soft:#3C2B2B;--gold:#D8B46E;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25);
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+.wrap{max-width:720px;margin:0 auto;padding:calc(var(--st) + 14px) 18px calc(var(--sb) + 110px)}
+h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.01em;margin:0}
+.brand{display:flex;align-items:flex-end;justify-content:space-between;margin:6px 0 18px}
+.brand h1{font-size:34px;line-height:1.05}
+.brand h1 em{font-style:italic;color:var(--accent)}
+.brand p{margin:4px 0 0;color:var(--muted);font-size:15px}
+.iconbtn{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--card);box-shadow:var(--shadow);font-size:19px;flex:none}
+.search{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:11px 14px;box-shadow:var(--shadow)}
+.search input{border:0;outline:0;background:none;flex:1;min-width:0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:14px 2px 4px;margin:0 -18px;padding-left:18px;padding-right:18px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{white-space:nowrap;padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:15px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px;margin-top:14px}
+.card{background:var(--card);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);text-align:left;display:flex;flex-direction:column}
+.thumb{aspect-ratio:4/3;background:linear-gradient(135deg,var(--soft),var(--bg));display:grid;place-items:center;font-size:42px;position:relative}
+.thumb img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.card .t{padding:10px 12px 12px}
+.card h3{font-size:17px;line-height:1.2}
+.card small{color:var(--muted);font-size:13px}
+.fav{position:absolute;top:8px;right:8px;background:rgba(255,255,255,.85);border-radius:50%;width:28px;height:28px;display:grid;place-items:center;font-size:14px;z-index:1}
+.empty{text-align:center;color:var(--muted);padding:50px 20px}
+.fab{position:fixed;right:20px;bottom:calc(var(--sb) + 22px);width:62px;height:62px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:32px;box-shadow:0 8px 24px rgba(194,96,106,.45);z-index:20}
+.menu{position:fixed;right:20px;bottom:calc(var(--sb) + 96px);background:var(--card);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;z-index:45;min-width:250px}
+.menu button{display:block;width:100%;text-align:left;padding:15px 18px;border-bottom:1px solid var(--line)}
+.menu button:last-child{border:0}
+/* recipe */
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.back{color:var(--accent);font-size:17px;padding:8px 0}
+.hero{border-radius:22px;overflow:hidden;aspect-ratio:4/3;background:linear-gradient(135deg,var(--soft),var(--bg));display:grid;place-items:center;font-size:80px;box-shadow:var(--shadow);position:relative}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.rtitle{font-size:32px;line-height:1.1;margin:20px 0 6px}
+.cat{color:var(--gold);text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:600}
+.source{font-family:var(--serif);font-style:italic;color:var(--muted);margin-top:4px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.meta span{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 12px;font-size:14px}
+.actions{display:flex;gap:10px;margin:6px 0 22px;flex-wrap:wrap}
+.btn{padding:13px 18px;border-radius:14px;background:var(--card);box-shadow:var(--shadow);font-weight:600;font-size:16px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);flex:1;min-width:150px}
+.actions .btn:not(.primary){padding:13px 14px}
+.section{background:var(--card);border-radius:var(--r);padding:18px;box-shadow:var(--shadow);margin-bottom:16px}
+.section h2{font-size:22px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.stepper{display:flex;align-items:center;gap:8px;font-family:var(--sans);font-size:15px;font-weight:500}
+.stepper button{width:32px;height:32px;border-radius:50%;background:var(--soft);color:var(--accent);font-size:20px;line-height:1}
+.group{font-family:var(--serif);font-style:italic;color:var(--accent);margin:14px 0 4px;font-size:18px}
+.ing{display:flex;gap:12px;align-items:baseline;padding:9px 0;border-bottom:1px dashed var(--line);width:100%;text-align:left}
+.ing:last-child{border:0}
+.ing .q{font-weight:650;min-width:72px;font-variant-numeric:tabular-nums}
+.ing.done{opacity:.38;text-decoration:line-through}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:14px;padding:10px 0}
+.steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--accent);font-family:var(--serif);font-weight:700;display:grid;place-items:center}
+.qchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.qchip{background:var(--soft);border-radius:10px;padding:5px 10px;font-size:14px;line-height:1.3}
+.qchip b{color:var(--accent)}
+.qchip small{display:block;color:var(--muted);font-size:12px}
+.cook .qchips{gap:10px;margin-top:18px}
+.cook .qchip{font-size:19px;padding:10px 14px;border-radius:14px}
+.cook .qchip small{font-size:13px}
+.rates{display:flex;gap:20px;flex-wrap:wrap;margin-top:12px;font-size:14px;color:var(--muted);align-items:center}
+.stars{margin-left:4px}
+.stars button{font-size:23px;padding:0 1px;color:var(--gold);line-height:1;vertical-align:-2px}
+.stars.note button{color:var(--accent)}
+.stars button:not(.on){opacity:.22}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.tool{padding:8px 12px;border-radius:10px;border:1px solid var(--line);font-size:14px;font-weight:500}
+.adj{background:var(--soft);border-radius:10px;padding:9px 12px;font-size:14px;margin-bottom:8px}
+.adj button{color:var(--accent);text-decoration:underline;font-size:14px}
+.row3{display:flex;gap:8px}.row3>*{flex:1}
+.unit{align-self:center;flex:none;min-width:50px;color:var(--muted)}
+.start{font-family:var(--serif);font-size:23px;margin:18px 0 6px;line-height:1.25}
+.plan-row{display:flex;gap:14px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.plan-row .h{font-weight:700;min-width:70px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--accent)}
+.plan-row small{display:block;color:var(--muted);font-size:13px}
+.sortrow{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px}
+.sortrow label{margin:0}
+.sortrow select{width:auto;padding:6px 10px;font-size:14px;border-radius:10px}
+.notes{font-family:var(--serif);font-style:italic;white-space:pre-wrap}
+.orig img{width:100%;border-radius:12px;margin-top:8px}
+/* forms */
+label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px;font-weight:500}
+input[type=text],input[type=number],select,textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;outline:0}
+textarea{min-height:140px;resize:vertical;line-height:1.5}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:13px;color:var(--muted);margin-top:5px}
+.pick{display:flex;gap:10px;align-items:center}
+.pick img{width:64px;height:64px;object-fit:cover;border-radius:10px}
+.danger{color:#C0392B}
+/* overlay */
+.sheet{position:fixed;inset:0;background:rgba(30,20,15,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet .box{background:var(--bg);width:100%;max-width:720px;border-radius:24px 24px 0 0;padding:22px 18px calc(var(--sb) + 22px);max-height:92vh;overflow:auto}
+.cook{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;flex-direction:column;padding:calc(var(--st) + 14px) 22px calc(var(--sb) + 18px)}
+.cook .bar{display:flex;justify-content:space-between;align-items:center}
+.cook .prog{height:4px;background:var(--line);border-radius:4px;margin:14px 0;overflow:hidden}
+.cook .prog i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.cook .body{flex:1;overflow:auto;display:flex;flex-direction:column;justify-content:center}
+.cook .num{font-family:var(--serif);color:var(--accent);font-size:20px;font-style:italic}
+.cook .txt{font-family:var(--serif);font-size:27px;line-height:1.35;margin-top:10px}
+.cook .nav{display:flex;gap:12px}
+.cook .nav button{flex:1;padding:18px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);font-weight:600;font-size:17px}
+.cook .nav button.next{background:var(--accent);color:var(--accent-ink)}
+.timerbtn{margin-top:20px;align-self:flex-start;padding:12px 18px;border-radius:999px;background:var(--soft);color:var(--accent);font-weight:600}
+.pill{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st) + 10px);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;z-index:60;font-weight:600;font-variant-numeric:tabular-nums;display:flex;gap:12px;align-items:center;box-shadow:var(--shadow)}
+.pill.ring{background:var(--accent);color:var(--accent-ink);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:translateX(-50%) scale(1.06)}}
+.toast{position:fixed;left:50%;bottom:calc(var(--sb) + 100px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;z-index:70;font-size:15px;max-width:90vw;text-align:center}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="layer"></div>
+<script>
+"use strict";
+const APP_NAME = "Le Carnet de Sarah";
+const VERSION = "1.2";
+
+const CATS = [
+  ["gateaux","Gâteaux","🎂"],["tartes","Tartes","🥧"],["biscuits","Biscuits & petits gâteaux","🍪"],
+  ["entremets","Entremets","🍰"],["viennoiseries","Viennoiseries & brioches","🥐"],
+  ["cremes","Crèmes & bases","🥄"],["autres","Autres douceurs","🧁"]
+];
+const catOf = k => CATS.find(c => c[0] === k) || CATS[6];
+function normCat(v){
+  const s = String(v || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const f = CATS.find(c => s.startsWith(c[0].slice(0,4)) || s.startsWith(c[1].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").slice(0,4)));
+  return f ? f[0] : "autres";
+}
+
+const PROMPT = `Transforme la recette sur cette photo (souvent écrite à la main) en fiche pour mon appli « ${APP_NAME} ».
+Réponds UNIQUEMENT avec un bloc JSON, sans autre texte, au format suivant :
+{
+  "titre": "Nom de la recette",
+  "categorie": "Gâteaux | Tartes | Biscuits & petits gâteaux | Entremets | Viennoiseries & brioches | Crèmes & bases | Autres douceurs",
+  "parts": 8,
+  "preparation": "30 min",
+  "cuisson": "25 min",
+  "four": "180 °C",
+  "moule": { "forme": "rond | carré | rectangle", "a": 24, "b": null },
+  "difficulte": 3,
+  "note": 4,
+  "source": "Qui a écrit la recette, si c'est indiqué",
+  "ingredients": [
+    { "groupe": "Pâte (laisser vide s'il n'y a qu'une seule liste)",
+      "items": [ { "qte": 250, "unite": "g", "nom": "farine" } ] }
+  ],
+  "etapes": ["Première étape…", "Deuxième étape…"],
+  "notes": "Astuces et remarques"
+}
+Règles : garde fidèlement les quantités et le sens d'origine ; corrige seulement l'orthographe ; écris les étapes en phrases claires, une étape par élément, en indiquant les durées en chiffres (ex. « 15 min ») ; mets les quantités en nombres (½ → 0.5) ; si un mot est illisible, écris [illisible] au lieu d'inventer ; pour le moule, « a » est le diamètre (rond), le côté (carré) ou la longueur (rectangle) et « b » la largeur d'un rectangle, en cm ; « difficulte » et « note » vont de 1 à 5 selon les étoiles cochées sur la fiche ; un champ inconnu vaut null.`;
+
+/* ---------- Stockage (IndexedDB, avec repli en mémoire) ---------- */
+const DB = (() => {
+  const mem = new Map(); let dbp = null;
+  function open(){
+    if (dbp) return dbp;
+    dbp = new Promise(res => {
+      try {
+        const r = indexedDB.open("carnet-sarah", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("recipes", { keyPath: "id" });
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+    return dbp;
+  }
+  async function run(mode, fn){
+    const db = await open();
+    if (!db) return fn(null);
+    return new Promise((res, rej) => {
+      const t = db.transaction("recipes", mode), s = t.objectStore("recipes");
+      const req = fn(s);
+      t.oncomplete = () => res(req && req.result);
+      t.onerror = () => rej(t.error);
+    });
+  }
+  return {
+    all: () => run("readonly", s => s ? s.getAll() : { result: [...mem.values()] }).then(v => v || [...mem.values()]),
+    put: r => run("readwrite", s => s ? s.put(r) : (mem.set(r.id, r), null)),
+    del: id => run("readwrite", s => s ? s.delete(id) : (mem.delete(id), null))
+  };
+})();
+const LS = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+
+/* ---------- Utilitaires ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+function toast(msg){
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+}
+async function copyText(txt){
+  try { await navigator.clipboard.writeText(txt); return true; }
+  catch(e){
+    const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta);
+    ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch(_){}
+    ta.remove(); return ok;
+  }
+}
+const FRAC = {"½":.5,"¼":.25,"¾":.75,"⅓":1/3,"⅔":2/3};
+function parseNum(s){
+  if (s == null || s === "") return null;
+  s = String(s).trim();
+  let total = 0, m;
+  for (const [k,v] of Object.entries(FRAC)) if (s.includes(k)) { total += v; s = s.replace(k,"").trim(); }
+  if ((m = s.match(/^(\d+)\s*\/\s*(\d+)$/))) return total + (+m[1] / +m[2]);
+  if (s === "") return total || null;
+  const n = parseFloat(s.replace(",", "."));
+  return isNaN(n) ? (total || null) : total + n;
+}
+function fmtQ(q, unite, factor){
+  if (q == null || q === "") return "";
+  let v = q * factor;
+  const u = (unite || "").toLowerCase();
+  const metric = ["g","kg","mg","ml","cl","dl","l"].includes(u);
+  if ((u === "g" || u === "ml") && v >= 20) v = Math.round(v);
+  else if (!metric) v = Math.max(0.5, Math.round(v * 2) / 2); /* œufs, pincées, sachets : au ½ près */
+  else v = Math.round(v * 10) / 10;
+  const whole = Math.floor(v), dec = Math.round((v - whole) * 100) / 100;
+  const fr = {0.5:"½",0.25:"¼",0.75:"¾"}[dec];
+  let s = fr && !["g","ml","cl","kg","l"].includes(u) ? (whole ? whole + " " : "") + fr : String(v).replace(".", ",");
+  return s + (unite ? " " + unite : "");
+}
+const UNITS = "kg|g|mg|ml|cl|dl|l|c\\.? ?à ?s\\.?|c\\.? ?à ?c\\.?|cs|cc|càs|càc|pincées?|sachets?|feuilles?|gousses?|verres?|tasses?|cuillères? à soupe|cuillères? à café";
+const ING_RE = new RegExp("^\\s*([\\d.,/½¼¾⅓⅔ ]*\\d[\\d.,/½¼¾⅓⅔]*|[½¼¾⅓⅔])\\s*(" + UNITS + ")?\\.?\\s+(?:de |d'|d’)?(.+)$", "i");
+function parseIngLine(line){
+  const m = line.match(ING_RE);
+  if (!m) return { qte: null, unite: "", nom: line.trim() };
+  return { qte: parseNum(m[1]), unite: (m[2] || "").trim(), nom: m[3].trim() };
+}
+function ingToText(groups){
+  return (groups || []).map(g => {
+    const head = g.groupe ? g.groupe + " :\n" : "";
+    return head + (g.items || []).map(i => [fmtQ(i.qte, i.unite, 1), i.nom].filter(Boolean).join(" ")).join("\n");
+  }).join("\n\n");
+}
+function textToIng(txt){
+  const groups = []; let cur = { groupe: "", items: [] };
+  for (const raw of txt.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/:\s*$/.test(line)) { if (cur.items.length || cur.groupe) groups.push(cur); cur = { groupe: line.replace(/\s*:\s*$/,""), items: [] }; continue; }
+    cur.items.push(parseIngLine(line.replace(/^[-•*]\s*/,"")));
+  }
+  if (cur.items.length || cur.groupe) groups.push(cur);
+  return groups;
+}
+/* Retrouve les ingrédients cités dans une étape, avec leur quantité ajustée */
+const normTxt = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const stem = w => w.length > 3 ? w.replace(/[sx]$/, "") : w;
+const STOP = new Set(["de","du","des","d","la","le","les","l","un","une","en","a","au","aux"]);
+const words = s => normTxt(s).split(/[^a-z0-9œæ]+/).filter(w => w && !STOP.has(w)).map(stem);
+function ingsInStep(r, text, factor){
+  const t = " " + words(text).join(" ") + " ";
+  const groups = (r.ingredients || []).filter(g => g.items && g.items.length);
+  const multi = groups.length > 1, hits = [];
+  groups.forEach(g => g.items.forEach(i => {
+    const kw = words(i.nom);
+    if (!kw.length || i.qte == null) return;
+    let score = 0;
+    if (kw.length > 1 && t.includes(" " + kw.join(" ") + " ")) score = 2;
+    else if (t.includes(" " + kw[0] + " ")) score = kw.length === 1 ? 1.5 : 1;
+    if (score) hits.push({ i, g, score, head: kw[0] });
+  }));
+  const best = {};
+  hits.forEach(h => best[h.head] = Math.max(best[h.head] || 0, h.score));
+  return hits.filter(h => h.score === best[h.head])
+    .map(h => ({ q: fmtQ(h.i.qte, h.i.unite, factor), nom: h.i.nom, grp: multi ? h.g.groupe : "" }));
+}
+function chipsHTML(list){
+  return list.length ? `<div class="qchips">${list.map(c =>
+    `<span class="qchip"><b>${esc(c.q)}</b> ${esc(c.nom)}${c.grp ? `<small>${esc(c.grp)}</small>` : ""}</span>`).join("")}</div>` : "";
+}
+function compress(file, max = 1400){
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.78));
+    };
+    img.onerror = rej; img.src = url;
+  });
+}
+/* Accepte le JSON renvoyé par Claude (même entouré de texte ou de ```json) */
+function recipeFromPaste(txt){
+  const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
+  if (a < 0 || b < a) throw new Error("Je ne trouve pas de recette dans le texte collé.");
+  const o = JSON.parse(txt.slice(a, b + 1));
+  let ings = o.ingredients || [];
+  if (ings.length && !ings[0].items) ings = [{ groupe: "", items: ings }];
+  ings = ings.map(g => ({ groupe: g.groupe || "", items: (g.items || []).map(i =>
+    typeof i === "string" ? parseIngLine(i) : { qte: parseNum(i.qte), unite: i.unite || "", nom: i.nom || "" }) }));
+  return {
+    id: uid(), titre: o.titre || "Recette sans titre", categorie: normCat(o.categorie),
+    parts: parseNum(o.parts), preparation: o.preparation || "", cuisson: o.cuisson || "", four: o.four || "",
+    moule: normMoule(o.moule), difficulte: Math.min(5, parseNum(o.difficulte) || 0), note: Math.min(5, parseNum(o.note) || 0),
+    source: o.source || "", ingredients: ings,
+    etapes: (o.etapes || []).map(String).filter(Boolean), notes: o.notes || "",
+    photo: null, original: null, favori: false, cree: Date.now(), modifie: Date.now()
+  };
+}
+
+/* ---------- Recettes de départ ---------- */
+const SEED = [
+  { titre:"Crème pâtissière à la vanille", categorie:"cremes", parts:6, preparation:"15 min", cuisson:"5 min", four:"", source:"Une base indispensable",
+    ingredients:[{groupe:"",items:[{qte:500,unite:"ml",nom:"lait entier"},{qte:1,unite:"",nom:"gousse de vanille"},{qte:4,unite:"",nom:"jaunes d'œufs"},{qte:100,unite:"g",nom:"sucre"},{qte:45,unite:"g",nom:"fécule de maïs"},{qte:30,unite:"g",nom:"beurre"}]}],
+    etapes:["Fendre la gousse de vanille, gratter les graines et faire chauffer le lait avec la gousse et les graines.","Fouetter les jaunes avec le sucre jusqu'à ce que le mélange blanchisse, puis ajouter la fécule.","Verser un tiers du lait chaud sur les jaunes en fouettant, puis remettre le tout dans la casserole.","Cuire à feu moyen sans cesser de fouetter ; dès que la crème épaissit, compter 1 min d'ébullition.","Hors du feu, retirer la gousse et incorporer le beurre.","Verser dans un plat, filmer au contact et laisser refroidir, puis réserver au frais 2 h."],
+    notes:"Filmer au contact évite la formation d'une peau." },
+  { titre:"Pâte sablée", categorie:"cremes", parts:8, preparation:"15 min", cuisson:"25 min", four:"170 °C", source:"Pour un cercle de 24 cm", moule:{forme:"rond",a:24,b:null},
+    ingredients:[{groupe:"",items:[{qte:250,unite:"g",nom:"farine"},{qte:125,unite:"g",nom:"beurre froid en dés"},{qte:100,unite:"g",nom:"sucre glace"},{qte:30,unite:"g",nom:"poudre d'amande"},{qte:1,unite:"",nom:"œuf"},{qte:1,unite:"pincée",nom:"sel"}]}],
+    etapes:["Sabler du bout des doigts la farine, le sucre glace, la poudre d'amande, le sel et le beurre.","Ajouter l'œuf et mélanger juste assez pour former une boule, sans trop travailler la pâte.","Aplatir en disque, filmer et laisser reposer au frais 1 h.","Étaler, foncer le cercle, piquer le fond et remettre au frais 30 min.","Cuire à blanc 25 min à 170 °C, jusqu'à ce que la pâte soit dorée."],
+    notes:"" },
+  { titre:"Financiers", categorie:"biscuits", parts:12, preparation:"15 min", cuisson:"12 min", four:"190 °C", source:"Idéal pour utiliser les blancs d'œufs",
+    ingredients:[{groupe:"",items:[{qte:125,unite:"g",nom:"beurre"},{qte:150,unite:"g",nom:"sucre glace"},{qte:60,unite:"g",nom:"poudre d'amande"},{qte:50,unite:"g",nom:"farine"},{qte:4,unite:"",nom:"blancs d'œufs"},{qte:1,unite:"pincée",nom:"sel"}]}],
+    etapes:["Faire fondre le beurre jusqu'à ce qu'il devienne noisette, puis le laisser tiédir.","Mélanger le sucre glace, la poudre d'amande, la farine et le sel.","Ajouter les blancs non montés, puis le beurre noisette tiède, en mélangeant bien.","Laisser reposer la pâte au frais 30 min.","Remplir les moules beurrés aux trois quarts et cuire 12 min à 190 °C."],
+    notes:"Le beurre noisette donne tout le goût : il doit sentir la noisette grillée." }
+];
+
+/* ---------- État ---------- */
+const S = { recipes: [], q: "", cat: "", factor: 1, adjLabel: "", checked: new Set(), timer: null };
+const byId = id => S.recipes.find(r => r.id === id);
+async function save(r){ r.modifie = Date.now(); await DB.put(r); const i = S.recipes.findIndex(x => x.id === r.id); if (i < 0) S.recipes.push(r); else S.recipes[i] = r; }
+
+/* ---------- Vues ---------- */
+function go(h){ location.hash = h; }
+function render(){
+  closeLayer();
+  const h = location.hash.slice(1) || "/";
+  const [, view, id] = h.split("/");
+  window.scrollTo(0, 0);
+  if (view === "r" && byId(id)) return viewRecipe(byId(id));
+  if (view === "edit") return viewEdit(id ? byId(id) : null);
+  if (view === "reglages") return viewSettings();
+  viewList();
+}
+
+function cardHTML(r){
+  const c = catOf(r.categorie);
+  return `<button class="card" onclick="go('/r/${r.id}')">
+    <div class="thumb">${r.favori ? '<span class="fav">♥</span>' : ""}${r.photo ? `<img src="${r.photo}" alt="">` : c[2]}</div>
+    <div class="t"><h3>${esc(r.titre)}</h3><small>${esc(c[1])}${r.note ? ` · <span style="color:var(--accent)">★ ${r.note}</span>` : ""}</small></div></button>`;
+}
+function viewList(){
+  $("#app").innerHTML = `<div class="wrap">
+    <div class="brand"><div><h1>Le Carnet<br>de <em>Sarah</em></h1><p>${S.recipes.length} recette${S.recipes.length > 1 ? "s" : ""} de pâtisserie</p></div>
+      <button class="iconbtn" aria-label="Réglages" onclick="go('/reglages')">⚙︎</button></div>
+    <div class="search">🔎<input id="q" type="search" placeholder="Une recette, un ingrédient…" value="${esc(S.q)}"></div>
+    <div class="chips">${[["","Toutes","✨"], ["fav","Favoris","♥"], ...CATS].map(c =>
+      `<button class="chip ${S.cat === c[0] ? "on" : ""}" data-cat="${c[0]}">${c[2]} ${esc(c[1])}</button>`).join("")}</div>
+    <div class="sortrow"><label for="sort">Trier</label><select id="sort">${[["alpha","De A à Z"],["note","Les mieux notées"],["facile","Les plus faciles"],["recent","Les plus récentes"]].map(o =>
+      `<option value="${o[0]}" ${S.sort === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select></div>
+    <div id="grid"></div></div>
+    <button class="fab" aria-label="Ajouter" onclick="toggleMenu()">+</button>`;
+  $("#q").addEventListener("input", e => { S.q = e.target.value; drawGrid(); });
+  $("#sort").onchange = e => { S.sort = e.target.value; LS.set("sort", S.sort); drawGrid(); };
+  document.querySelectorAll(".chip").forEach(b => b.onclick = () => { S.cat = b.dataset.cat; viewList(); });
+  drawGrid();
+}
+const byTitle = (a, b) => a.titre.localeCompare(b.titre, "fr");
+const SORTS = {
+  alpha: (a, b) => (!!b.favori - !!a.favori) || byTitle(a, b),
+  note: (a, b) => ((b.note || 0) - (a.note || 0)) || byTitle(a, b),
+  facile: (a, b) => ((a.difficulte || 9) - (b.difficulte || 9)) || byTitle(a, b),
+  recent: (a, b) => (b.cree || 0) - (a.cree || 0)
+};
+function drawGrid(){
+  const q = S.q.trim().toLowerCase();
+  const list = S.recipes.filter(r =>
+    (!S.cat || (S.cat === "fav" ? r.favori : r.categorie === S.cat)) &&
+    (!q || (r.titre + " " + (r.ingredients || []).flatMap(g => g.items.map(i => i.nom)).join(" ")).toLowerCase().includes(q))
+  ).sort(SORTS[S.sort] || SORTS.alpha);
+  $("#grid").outerHTML = list.length
+    ? `<div id="grid" class="grid">${list.map(cardHTML).join("")}</div>`
+    : `<div id="grid" class="empty">${S.recipes.length ? "Aucune recette ne correspond." : "Le carnet est vide.<br>Touchez + pour ajouter une recette."}</div>`;
+}
+function toggleMenu(){
+  if ($("#layer").innerHTML) return closeLayer();
+  $("#layer").innerHTML = `<div class="sheet" style="background:transparent" onclick="closeLayer()"></div>
+    <div class="menu">
+      <button onclick="openPaste()">📸 Coller une recette de Claude</button>
+      <button onclick="go('/edit')">✍️ Écrire une recette</button>
+    </div>`;
+}
+function closeLayer(){ $("#layer").innerHTML = ""; }
+
+function viewRecipe(r){
+  const c = catOf(r.categorie);
+  if (S.current !== r.id) { S.current = r.id; S.factor = 1; S.adjLabel = ""; S.checked = new Set(); }
+  const factor = S.factor;
+  let servLabel;
+  if (r.parts) { const p = r.parts * factor; servLabel = Math.abs(p - Math.round(p)) < 0.05 ? `${Math.round(p)} part${Math.round(p) > 1 ? "s" : ""}` : `≈ ${Math.max(1, Math.round(p))} parts`; }
+  else servLabel = `× ${fmtN(Math.round(factor * 100) / 100)}`;
+  let idx = 0;
+  const ings = (r.ingredients || []).map(g =>
+    (g.groupe ? `<div class="group">${esc(g.groupe)}</div>` : "") +
+    g.items.map(i => { const k = idx++; return `<button class="ing ${S.checked.has(k) ? "done" : ""}" data-k="${k}">
+      <span class="q">${esc(fmtQ(i.qte, i.unite, factor))}</span><span>${esc(i.nom)}</span></button>`; }).join("")
+  ).join("");
+  $("#app").innerHTML = `<div class="wrap">
+    <div class="top"><button class="back" onclick="go('/')">‹ Recettes</button>
+      <button class="iconbtn" aria-label="Favori" onclick="toggleFav('${r.id}')" style="color:var(--accent)">${r.favori ? "♥" : "♡"}</button></div>
+    <div class="hero">${r.photo ? `<img src="${r.photo}" alt="">` : c[2]}</div>
+    <h1 class="rtitle">${esc(r.titre)}</h1>
+    <div class="cat">${esc(c[1])}</div>
+    ${r.source ? `<div class="source">${esc(r.source)}</div>` : ""}
+    <div class="rates"><div>Difficulté ${stars(r.id, "difficulte", r.difficulte || 0)}</div><div>Évaluation ${stars(r.id, "note", r.note || 0)}</div></div>
+    <div class="meta">
+      ${r.preparation ? `<span>⏲ Préparation ${esc(r.preparation)}</span>` : ""}
+      ${r.cuisson ? `<span>🔥 Cuisson ${esc(r.cuisson)}</span>` : ""}
+      ${r.four ? `<span>♨︎ Four ${esc(r.four)}</span>` : ""}
+      ${r.moule ? `<span>◯ Moule ${esc(mouleTxt(r.moule))}</span>` : ""}
+    </div>
+    <div class="actions">
+      ${r.etapes && r.etapes.length ? `<button class="btn primary" onclick="openCook('${r.id}',0)">👩‍🍳 Mode cuisine</button>
+      <button class="btn" onclick="openPlan('${r.id}')">🕒 Planifier</button>` : ""}
+      <button class="btn" onclick="go('/edit/${r.id}')">Modifier</button>
+      <button class="btn" onclick="shareRecipe('${r.id}')">Partager</button>
+    </div>
+    <div class="section"><h2>Ingrédients
+      <span class="stepper"><button onclick="setServ(-1)">−</button>${servLabel}<button onclick="setServ(1)">+</button></span></h2>
+      <div class="tools"><button class="tool" onclick="openAdapt('${r.id}')">⚖︎ J'ai seulement…</button>
+        <button class="tool" onclick="openMoule('${r.id}')">◯ Changer de moule</button></div>
+      ${factor !== 1 ? `<div class="adj">${esc(S.adjLabel || "Quantités ajustées")} · <button onclick="resetAdj()">revenir à la recette d'origine</button></div>` : ""}
+      ${ings || '<p class="hint">Aucun ingrédient.</p>'}</div>
+    ${r.etapes && r.etapes.length ? `<div class="section"><h2>Préparation</h2><ol class="steps">${r.etapes.map(e => `<li><span>${esc(e)}${chipsHTML(ingsInStep(r, e, factor))}</span></li>`).join("")}</ol></div>` : ""}
+    ${r.notes ? `<div class="section"><h2>Notes</h2><div class="notes">${esc(r.notes)}</div></div>` : ""}
+    ${r.original ? `<div class="section orig"><h2>La recette d'origine</h2><img src="${r.original}" alt="Recette manuscrite"></div>` : ""}
+  </div>`;
+  document.querySelectorAll(".ing").forEach(b => b.onclick = () => {
+    const k = +b.dataset.k; S.checked.has(k) ? S.checked.delete(k) : S.checked.add(k); b.classList.toggle("done");
+  });
+}
+function setServ(d){
+  const r = byId(S.current);
+  if (r.parts) { const n = Math.max(1, Math.round(r.parts * S.factor) + d); S.factor = n / r.parts; }
+  else S.factor = Math.max(0.5, Math.round(S.factor * 2) / 2 + d * 0.5);
+  S.adjLabel = ""; viewRecipe(r);
+}
+function resetAdj(){ S.factor = 1; S.adjLabel = ""; viewRecipe(byId(S.current)); }
+const fmtN = v => String(Math.round(v * 100) / 100).replace(".", ",");
+const sheet = inner => `<div class="sheet" onclick="if(event.target===this)closeLayer()"><div class="box">${inner}</div></div>`;
+
+/* ---------- Étoiles ---------- */
+const stars = (id, kind, v) => `<span class="stars ${kind}">${[1,2,3,4,5].map(n =>
+  `<button class="${n <= v ? "on" : ""}" aria-label="${n} sur 5" onclick="rate('${id}','${kind}',${n})">★</button>`).join("")}</span>`;
+async function rate(id, kind, n){ const r = byId(id); r[kind] = r[kind] === n ? 0 : n; await save(r); viewRecipe(r); }
+
+/* ---------- Adapter à ce qu'on a ---------- */
+function openAdapt(id){
+  const r = byId(id), list = [];
+  (r.ingredients || []).forEach(g => g.items.forEach(i => { if (i.qte > 0) list.push({ i, g }); }));
+  if (!list.length) return toast("Aucune quantité à adapter");
+  const multi = (r.ingredients || []).filter(g => g.items.length).length > 1;
+  $("#layer").innerHTML = sheet(`<h2 style="font-size:24px">Adapter à ce que j'ai</h2>
+    <p class="hint" style="font-size:15px">Choisissez l'ingrédient qui vous limite : toute la recette est recalculée à partir de la quantité que vous avez.</p>
+    <label>Ingrédient</label><select id="ad-i">${list.map((x, k) => `<option value="${k}">${esc(x.i.nom)}${multi && x.g.groupe ? ` (${esc(x.g.groupe)})` : ""} : ${esc(fmtQ(x.i.qte, x.i.unite, 1))}</option>`).join("")}</select>
+    <label>J'en ai</label><div class="row3"><input type="text" inputmode="decimal" id="ad-q" placeholder="Quantité"><span id="ad-u" class="unit"></span></div>
+    <button class="btn primary" style="width:100%;margin-top:18px" id="ad-go">Recalculer la recette</button>`);
+  const upd = () => $("#ad-u").textContent = list[+$("#ad-i").value].i.unite || "";
+  $("#ad-i").onchange = upd; upd();
+  $("#ad-go").onclick = () => {
+    const x = list[+$("#ad-i").value], q = parseNum($("#ad-q").value);
+    if (!q) return toast("Indiquez la quantité que vous avez");
+    S.factor = q / x.i.qte;
+    S.adjLabel = `Adapté à ${fmtN(q)} ${x.i.unite ? x.i.unite + " de " : ""}${x.i.nom}`;
+    closeLayer(); viewRecipe(r);
+  };
+}
+
+/* ---------- Changer de moule ---------- */
+const FORMES = [["rond","Rond"],["carre","Carré"],["rect","Rectangle"]];
+function normMoule(m){
+  if (!m || typeof m !== "object") return null;
+  const f = String(m.forme || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const forme = f.startsWith("car") ? "carre" : f.startsWith("rect") ? "rect" : "rond";
+  const a = parseNum(m.a ?? m.diametre ?? m.cote ?? m.longueur), b = parseNum(m.b ?? m.largeur);
+  if (!a) return null;
+  return { forme, a, b: forme === "rect" ? (b || a) : null };
+}
+const aire = m => m.forme === "rond" ? Math.PI * (m.a / 2) ** 2 : m.forme === "carre" ? m.a * m.a : m.a * m.b;
+const mouleTxt = m => m.forme === "rond" ? `rond de ${fmtN(m.a)} cm` : m.forme === "carre" ? `carré de ${fmtN(m.a)} cm` : `rectangle de ${fmtN(m.a)} × ${fmtN(m.b)} cm`;
+function mouleFields(p, m){
+  m = m || { forme: "rond", a: "", b: "" };
+  return `<div class="row3"><select id="${p}-f">${FORMES.map(f => `<option value="${f[0]}" ${f[0] === m.forme ? "selected" : ""}>${f[1]}</option>`).join("")}</select>
+    <input type="text" inputmode="decimal" id="${p}-a" value="${m.a ?? ""}">
+    <input type="text" inputmode="decimal" id="${p}-b" value="${m.b ?? ""}" placeholder="Largeur (cm)"></div>`;
+}
+function bindMoule(p){
+  const f = $("#" + p + "-f");
+  f.onchange = () => { $("#" + p + "-b").hidden = f.value !== "rect";
+    $("#" + p + "-a").placeholder = f.value === "rond" ? "Diamètre (cm)" : f.value === "carre" ? "Côté (cm)" : "Longueur (cm)"; };
+  f.onchange();
+}
+const readMoule = p => normMoule({ forme: $("#" + p + "-f").value, a: $("#" + p + "-a").value, b: $("#" + p + "-b").value });
+function openMoule(id){
+  const r = byId(id);
+  $("#layer").innerHTML = sheet(`<h2 style="font-size:24px">Changer de moule</h2>
+    <label>Moule de la recette</label>${mouleFields("mb", r.moule)}
+    <label>Mon moule</label>${mouleFields("mt", null)}
+    <p class="hint">Les quantités sont ajustées selon la surface du moule, pour garder la même hauteur de gâteau. Surveillez la cuisson : un moule plus grand cuit souvent un peu plus vite, un plus petit un peu plus lentement.</p>
+    <button class="btn primary" style="width:100%;margin-top:14px" id="m-go">Recalculer la recette</button>`);
+  bindMoule("mb"); bindMoule("mt");
+  $("#m-go").onclick = async () => {
+    const b = readMoule("mb"), t = readMoule("mt");
+    if (!b || !t) return toast("Indiquez les dimensions des deux moules");
+    if (JSON.stringify(b) !== JSON.stringify(r.moule || null)) { r.moule = b; await save(r); }
+    S.factor = aire(t) / aire(b);
+    S.adjLabel = `Pour un moule ${mouleTxt(t)} (recette : ${mouleTxt(b)})`;
+    closeLayer(); viewRecipe(r);
+  };
+}
+
+/* ---------- Planning à rebours ---------- */
+const pad2 = n => String(n).padStart(2, "0");
+const timeTxt = ms => { const d = new Date(ms); return `${d.getHours()} h ${pad2(d.getMinutes())}`; };
+function calDiff(ms){ const a = new Date(ms); a.setHours(0,0,0,0); const b = new Date(); b.setHours(0,0,0,0); return Math.round((a - b) / 864e5); }
+function dayTxt(ms){
+  const n = calDiff(ms);
+  if (n === 0) return "aujourd'hui"; if (n === 1) return "demain"; if (n === -1) return "hier";
+  return "le " + new Date(ms).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+}
+const durTxt = s => { const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h ? `${h} h${m ? " " + pad2(m) : ""}` : `${m} min`; };
+const shortTxt = s => s.length > 80 ? s.slice(0, 78) + "…" : s;
+function openPlan(id){
+  const r = byId(id);
+  const d = new Date(Date.now() + 4 * 3600e3); d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0);
+  const val = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  $("#layer").innerHTML = sheet(`<h2 style="font-size:24px">Planifier</h2>
+    <label>Je veux que ce soit prêt le</label><input type="datetime-local" id="pl-t" value="${val}">
+    <div id="pl-out"></div>
+    <p class="hint">Les durées viennent du texte des étapes (repos, cuisson…). Une étape sans durée écrite compte environ 5 min.</p>
+    <button class="btn primary" style="width:100%;margin-top:14px" onclick="openCook('${id}',0)">👩‍🍳 Lancer le mode cuisine</button>`);
+  $("#pl-t").oninput = () => drawPlan(r);
+  drawPlan(r);
+}
+function drawPlan(r){
+  const end = new Date($("#pl-t").value).getTime();
+  if (isNaN(end)) return;
+  const rows = []; let t = end;
+  for (let k = r.etapes.length - 1; k >= 0; k--) {
+    const d = findDuration(r.etapes[k]), sec = d ? d.sec : 300;
+    t -= sec * 1000; rows.unshift({ k, start: t, sec, est: !d });
+  }
+  let lastDay = null;
+  const dayHead = ms => { const dd = calDiff(ms); if (dd === lastDay) return ""; lastDay = dd;
+    const s = dayTxt(ms); return `<div class="group">${esc(s.charAt(0).toUpperCase() + s.slice(1))}</div>`; };
+  $("#pl-out").innerHTML = `<div class="start">Commencer <b>${esc(dayTxt(t))} à ${timeTxt(t)}</b></div>
+    ${t < Date.now() ? `<div class="adj">⚠︎ Cette heure est déjà passée : choisissez une heure plus tardive.</div>` : ""}
+    ${rows.map(x => dayHead(x.start) + `<div class="plan-row"><span class="h">${timeTxt(x.start)}</span>
+      <span>${esc(shortTxt(r.etapes[x.k]))}<small>Étape ${x.k + 1} · ${x.est ? "≈ 5 min (estimé)" : durTxt(x.sec)}</small></span></div>`).join("")}
+    ${dayHead(end)}<div class="plan-row"><span class="h">${timeTxt(end)}</span><span><b>C'est prêt ! 🍰</b></span></div>`;
+}
+
+async function toggleFav(id){ const r = byId(id); r.favori = !r.favori; await save(r); viewRecipe(r); }
+async function shareRecipe(id){
+  const r = { ...byId(id) }; delete r.photo; delete r.original;
+  const txt = JSON.stringify({ titre: r.titre, categorie: catOf(r.categorie)[1], parts: r.parts, preparation: r.preparation,
+    cuisson: r.cuisson, four: r.four, source: r.source, ingredients: r.ingredients, etapes: r.etapes, notes: r.notes });
+  if (navigator.share) { try { await navigator.share({ title: r.titre, text: txt }); return; } catch(e){ if (e.name === "AbortError") return; } }
+  if (await copyText(txt)) toast("Recette copiée : collez-la dans l'appli de l'autre téléphone");
+}
+
+/* ---------- Coller une recette ---------- */
+function openPaste(){
+  $("#layer").innerHTML = `<div class="sheet" onclick="if(event.target===this)closeLayer()"><div class="box">
+    <h2 style="font-size:24px">Coller une recette</h2>
+    <p class="hint" style="font-size:15px">1. Copiez la consigne ci-dessous.<br>2. Dans Claude, envoyez la photo de la recette avec la consigne.<br>3. Copiez la réponse de Claude et collez-la ici.</p>
+    <button class="btn" style="width:100%;margin:8px 0 4px" onclick="copyPrompt()">📋 Copier la consigne pour Claude</button>
+    <label>Réponse de Claude</label>
+    <textarea id="paste" placeholder="Collez ici le texte renvoyé par Claude…"></textarea>
+    <button class="btn primary" style="width:100%;margin-top:14px" onclick="doPaste()">Mettre en page la recette</button>
+  </div></div>`;
+}
+async function copyPrompt(){ if (await copyText(PROMPT)) toast("Consigne copiée"); }
+async function doPaste(){
+  try {
+    const r = recipeFromPaste($("#paste").value);
+    await save(r); toast("Recette ajoutée ✨"); go("/r/" + r.id);
+  } catch(e) { toast(e.message.includes("JSON") || e instanceof SyntaxError ? "Le texte collé est incomplet. Recopiez toute la réponse de Claude." : e.message); }
+}
+
+/* ---------- Écrire / modifier ---------- */
+let draftImgs = {};
+function viewEdit(r){
+  const isNew = !r;
+  r = r || { id: uid(), titre: "", categorie: "gateaux", parts: null, preparation: "", cuisson: "", four: "", source: "", ingredients: [], etapes: [], notes: "", photo: null, original: null, favori: false, cree: Date.now() };
+  draftImgs = { photo: r.photo, original: r.original };
+  const pick = (k, label) => `<label>${label}</label><div class="pick" id="pk-${k}">${pickInner(k)}</div>
+    <input type="file" accept="image/*" id="f-${k}" hidden>`;
+  $("#app").innerHTML = `<div class="wrap">
+    <div class="top"><button class="back" onclick="${isNew ? "go('/')" : `go('/r/${r.id}')`}">‹ Annuler</button>
+      <button class="btn primary" style="flex:none;min-width:0" id="saveBtn">Enregistrer</button></div>
+    <h1 style="font-size:28px">${isNew ? "Nouvelle recette" : "Modifier la recette"}</h1>
+    <label>Titre</label><input type="text" id="e-titre" value="${esc(r.titre)}" placeholder="Tarte au citron meringuée">
+    <label>Catégorie</label><select id="e-cat">${CATS.map(c => `<option value="${c[0]}" ${c[0] === r.categorie ? "selected" : ""}>${c[2]} ${c[1]}</option>`).join("")}</select>
+    <div class="row"><div><label>Nombre de parts</label><input type="number" id="e-parts" inputmode="numeric" value="${r.parts ?? ""}"></div>
+      <div><label>Four</label><input type="text" id="e-four" value="${esc(r.four)}" placeholder="180 °C"></div></div>
+    <div class="row"><div><label>Préparation</label><input type="text" id="e-prep" value="${esc(r.preparation)}" placeholder="30 min"></div>
+      <div><label>Cuisson</label><input type="text" id="e-cuis" value="${esc(r.cuisson)}" placeholder="25 min"></div></div>
+    <label>Moule de la recette</label>${mouleFields("em", r.moule)}
+    <label>Origine de la recette</label><input type="text" id="e-src" value="${esc(r.source)}" placeholder="La recette de mamie">
+    <label>Ingrédients</label><textarea id="e-ing" placeholder="Pâte :&#10;250 g farine&#10;125 g beurre&#10;&#10;Crème :&#10;3 œufs">${esc(ingToText(r.ingredients))}</textarea>
+    <div class="hint">Un ingrédient par ligne. Une ligne qui finit par « : » crée un groupe (Pâte :, Crème :…).</div>
+    <label>Étapes</label><textarea id="e-steps" style="min-height:200px" placeholder="Une étape par ligne">${esc((r.etapes || []).join("\n"))}</textarea>
+    <div class="hint">Une étape par ligne. Écrivez les durées en chiffres (« 15 min ») pour avoir un minuteur en mode cuisine.</div>
+    <label>Notes</label><textarea id="e-notes" style="min-height:90px">${esc(r.notes)}</textarea>
+    ${pick("photo", "Photo du gâteau")}
+    ${pick("original", "Photo de la recette d'origine (manuscrite)")}
+    ${isNew ? "" : `<button class="btn danger" style="width:100%;margin-top:28px" id="delBtn">Supprimer la recette</button>`}
+  </div>`;
+  bindMoule("em");
+  ["photo", "original"].forEach(k => {
+    $("#f-" + k).onchange = async e => { const f = e.target.files[0]; if (!f) return;
+      try { draftImgs[k] = await compress(f); $("#pk-" + k).innerHTML = pickInner(k); } catch(_) { toast("Impossible de lire cette image"); } };
+  });
+  $("#saveBtn").onclick = async () => {
+    const titre = $("#e-titre").value.trim();
+    if (!titre) return toast("Donnez un titre à la recette");
+    Object.assign(r, { titre, categorie: $("#e-cat").value, parts: parseNum($("#e-parts").value), four: $("#e-four").value.trim(),
+      preparation: $("#e-prep").value.trim(), cuisson: $("#e-cuis").value.trim(), source: $("#e-src").value.trim(),
+      ingredients: textToIng($("#e-ing").value), etapes: $("#e-steps").value.split("\n").map(s => s.trim()).filter(Boolean),
+      notes: $("#e-notes").value.trim(), moule: readMoule("em"), photo: draftImgs.photo, original: draftImgs.original });
+    await save(r); S.current = null; toast("Enregistré"); go("/r/" + r.id);
+  };
+  if (!isNew) $("#delBtn").onclick = async () => {
+    const b = $("#delBtn");
+    if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Toucher encore pour supprimer définitivement"; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = "Supprimer la recette"; } }, 4000); return; }
+    await DB.del(r.id); S.recipes = S.recipes.filter(x => x.id !== r.id); toast("Recette supprimée"); go("/");
+  };
+}
+function pickInner(k){
+  const img = draftImgs[k];
+  return (img ? `<img src="${img}" alt="">` : "") +
+    `<button class="btn" onclick="$('#f-${k}').click()">${img ? "Changer" : "📷 Ajouter une photo"}</button>` +
+    (img ? `<button class="btn" onclick="draftImgs['${k}']=null;$('#pk-${k}').innerHTML=pickInner('${k}')">Retirer</button>` : "");
+}
+
+/* ---------- Mode cuisine ---------- */
+let wakeLock = null;
+async function keepAwake(on){
+  try {
+    if (on && "wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => wakeLock = null); }
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch(e){}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && $(".cook")) keepAwake(true); });
+function findDuration(t){
+  const m = t.match(/(\d+(?:[.,]\d+)?)\s*(h|heures?|min(?:utes?)?)\b(?:\s*(\d+))?/i);
+  if (!m) return null;
+  const n = parseFloat(m[1].replace(",", "."));
+  let sec = /^h/i.test(m[2]) ? n * 3600 + (m[3] ? +m[3] * 60 : 0) : n * 60;
+  return sec > 0 && sec <= 48 * 3600 ? { sec, label: m[0].trim() } : null;
+}
+function openCook(id, i){
+  const r = byId(id), n = r.etapes.length; i = Math.max(0, Math.min(n - 1, i));
+  keepAwake(true);
+  const d = findDuration(r.etapes[i]);
+  const factor = S.factor || 1;
+  $("#layer").innerHTML = `<div class="cook">
+    <div class="bar"><button class="back" onclick="closeCook()">✕ Fermer</button>
+      <button class="back" onclick="$('#cing').hidden=!$('#cing').hidden">Ingrédients</button></div>
+    <div class="prog"><i style="width:${((i + 1) / n) * 100}%"></i></div>
+    <div class="body">
+      <div id="cing" class="section" hidden style="margin-bottom:20px">${(r.ingredients || []).map(g =>
+        (g.groupe ? `<div class="group">${esc(g.groupe)}</div>` : "") + g.items.map(x => `<div class="ing"><span class="q">${esc(fmtQ(x.qte, x.unite, factor))}</span><span>${esc(x.nom)}</span></div>`).join("")).join("")}</div>
+      <div class="num">Étape ${i + 1} sur ${n}</div>
+      <div class="txt">${esc(r.etapes[i])}</div>
+      ${chipsHTML(ingsInStep(r, r.etapes[i], factor))}
+      ${d ? `<button class="timerbtn" onclick="startTimer(${d.sec}, '${esc(r.titre).replace(/'/g, "\\'")} · étape ${i + 1}')">⏱ Lancer un minuteur de ${esc(d.label)}</button>` : ""}
+    </div>
+    <div class="nav">
+      <button ${i === 0 ? 'style="visibility:hidden"' : ""} onclick="openCook('${id}', ${i - 1})">‹ Précédente</button>
+      ${i < n - 1 ? `<button class="next" onclick="openCook('${id}', ${i + 1})">Suivante ›</button>` : `<button class="next" onclick="closeCook();toast('Bonne dégustation ! 🍰')">Terminé ✓</button>`}
+    </div></div>`;
+}
+function closeCook(){ keepAwake(false); closeLayer(); }
+
+/* ---------- Minuteur ---------- */
+let audioCtx = null, tick = null;
+function beep(){
+  try {
+    const t0 = audioCtx.currentTime;
+    for (let k = 0; k < 3; k++) {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+      g.gain.setValueAtTime(0.0001, t0 + k * .5); g.gain.exponentialRampToValueAtTime(.4, t0 + k * .5 + .02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + k * .5 + .35);
+      o.start(t0 + k * .5); o.stop(t0 + k * .5 + .4);
+    }
+  } catch(e){}
+}
+function startTimer(sec, label){
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch(e){}
+  S.timer = { end: Date.now() + sec * 1000, label, rang: false };
+  LS.set("timer", JSON.stringify(S.timer));
+  clearInterval(tick); tick = setInterval(drawTimer, 500); drawTimer();
+}
+function stopTimer(){ S.timer = null; LS.set("timer", ""); clearInterval(tick); const p = $("#pill"); if (p) p.remove(); }
+function drawTimer(){
+  if (!S.timer) return;
+  let p = $("#pill");
+  if (!p) { p = document.createElement("div"); p.id = "pill"; p.className = "pill"; document.body.appendChild(p); }
+  const left = Math.round((S.timer.end - Date.now()) / 1000);
+  if (left <= 0) {
+    p.className = "pill ring";
+    p.innerHTML = `⏰ C'est prêt ! <button style="color:inherit;font-weight:700" onclick="stopTimer()">OK</button>`;
+    if (!S.timer.rang || (-left) % 6 === 0) { S.timer.rang = true; beep(); }
+    return;
+  }
+  const h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), s = left % 60;
+  p.className = "pill";
+  p.innerHTML = `⏱ ${h ? h + ":" + String(m).padStart(2, "0") : m}:${String(s).padStart(2, "0")} <button style="color:inherit;opacity:.7" onclick="stopTimer()">✕</button>`;
+}
+
+/* ---------- Réglages : sauvegarde / import ---------- */
+function viewSettings(){
+  $("#app").innerHTML = `<div class="wrap">
+    <div class="top"><button class="back" onclick="go('/')">‹ Recettes</button></div>
+    <h1 style="font-size:30px;margin-bottom:16px">Réglages</h1>
+    <div class="section"><h2>Recette en photo</h2>
+      <p class="hint" style="font-size:15px">Copiez cette consigne et envoyez-la à Claude avec la photo d'une recette. Collez ensuite la réponse avec le bouton + de l'accueil.</p>
+      <button class="btn" style="width:100%" onclick="copyPrompt()">📋 Copier la consigne pour Claude</button></div>
+    <div class="section"><h2>Sauvegarde</h2>
+      <p class="hint" style="font-size:15px">Les recettes sont enregistrées sur ce téléphone. Exportez-les de temps en temps pour les sauvegarder ou les transférer sur l'autre téléphone.</p>
+      <button class="btn" style="width:100%;margin-bottom:10px" onclick="exportAll()">⬇︎ Exporter toutes les recettes</button>
+      <button class="btn" style="width:100%" onclick="$('#imp').click()">⬆︎ Importer un fichier de recettes</button>
+      <input type="file" id="imp" accept=".json,application/json" hidden></div>
+    <p class="hint" style="text-align:center">${APP_NAME} · version ${VERSION}</p>
+  </div>`;
+  $("#imp").onchange = importAll;
+}
+async function exportAll(){
+  const data = JSON.stringify({ app: "carnet-sarah", version: 1, exporte: new Date().toISOString(), recettes: S.recipes });
+  const name = `carnet-sarah-${new Date().toISOString().slice(0, 10)}.json`;
+  const file = new File([data], name, { type: "application/json" });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } }
+  catch(e){ if (e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function importAll(e){
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const o = JSON.parse(await f.text());
+    const list = o.recettes || o;
+    if (!Array.isArray(list)) throw 0;
+    let nAdd = 0, nUpd = 0;
+    for (const r of list) {
+      if (!r.id || !r.titre) continue;
+      const cur = byId(r.id);
+      if (!cur) { await DB.put(r); S.recipes.push(r); nAdd++; }
+      else if ((r.modifie || 0) > (cur.modifie || 0)) { await save(r); nUpd++; }
+    }
+    toast(`${nAdd} recette(s) ajoutée(s), ${nUpd} mise(s) à jour`);
+  } catch(_) { toast("Ce fichier n'est pas un export du carnet"); }
+}
+
+/* ---------- Démarrage ---------- */
+(async function init(){
+  S.sort = LS.get("sort") || "alpha";
+  try { S.recipes = await DB.all(); } catch(e) { S.recipes = []; }
+  if (!S.recipes.length && !LS.get("seeded")) {
+    for (const s of SEED) { const r = { ...s, id: uid(), photo: null, original: null, favori: false, cree: Date.now(), modifie: Date.now() }; await DB.put(r); S.recipes.push(r); }
+    LS.set("seeded", "1");
+  }
+  try { const t = JSON.parse(LS.get("timer") || "null"); if (t && t.end > Date.now() - 60000) { S.timer = t; tick = setInterval(drawTimer, 500); } } catch(e){}
+  window.addEventListener("hashchange", render);
+  render();
+  if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch(e){} }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "Le Carnet de Sarah",
+  "short_name": "Carnet de Sarah",
+  "description": "Nos recettes de pâtisserie",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FBF6EF",
+  "theme_color": "#FBF6EF",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
