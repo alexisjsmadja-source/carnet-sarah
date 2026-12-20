@@ -109,6 +109,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.01em;margin:0
 .sortrow{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px}
 .sortrow label{margin:0}
 .sortrow select{width:auto;padding:6px 10px;font-size:14px;border-radius:10px}
+.srclink{display:inline-block;margin-top:6px;color:var(--accent);font-size:15px}
 .notes{font-family:var(--serif);font-style:italic;white-space:pre-wrap}
 .orig img{width:100%;border-radius:12px;margin-top:8px}
 /* forms */
@@ -147,7 +148,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 <script>
 "use strict";
 const APP_NAME = "Le Carnet de Sarah";
-const VERSION = "1.2";
+const VERSION = "1.3";
 
 const CATS = [
   ["gateaux","Gâteaux","🎂"],["tartes","Tartes","🥧"],["biscuits","Biscuits & petits gâteaux","🍪"],
@@ -182,6 +183,13 @@ Réponds UNIQUEMENT avec un bloc JSON, sans autre texte, au format suivant :
   "notes": "Astuces et remarques"
 }
 Règles : garde fidèlement les quantités et le sens d'origine ; corrige seulement l'orthographe ; écris les étapes en phrases claires, une étape par élément, en indiquant les durées en chiffres (ex. « 15 min ») ; mets les quantités en nombres (½ → 0.5) ; si un mot est illisible, écris [illisible] au lieu d'inventer ; pour le moule, « a » est le diamètre (rond), le côté (carré) ou la longueur (rectangle) et « b » la largeur d'un rectangle, en cm ; « difficulte » et « note » vont de 1 à 5 selon les étoiles cochées sur la fiche ; un champ inconnu vaut null.`;
+
+const okUrl = u => /^https?:\/\/[^\s]+$/i.test(String(u || "").trim());
+function linkPrompt(url){
+  return PROMPT.replace("Transforme la recette sur cette photo (souvent écrite à la main) en fiche",
+    `Va lire la recette à cette adresse : ${url}\nTransforme-la en fiche`) +
+    `\nPour une recette trouvée sur internet : reprends fidèlement les ingrédients et les quantités du site, reformule les étapes avec tes propres mots, mets le nom du site dans « source » et ajoute "lien": "${url}". Si la page est inaccessible, dis-le au lieu d'inventer une recette.`;
+}
 
 /* ---------- Stockage (IndexedDB, avec repli en mémoire) ---------- */
 const DB = (() => {
@@ -335,7 +343,7 @@ function recipeFromPaste(txt){
     id: uid(), titre: o.titre || "Recette sans titre", categorie: normCat(o.categorie),
     parts: parseNum(o.parts), preparation: o.preparation || "", cuisson: o.cuisson || "", four: o.four || "",
     moule: normMoule(o.moule), difficulte: Math.min(5, parseNum(o.difficulte) || 0), note: Math.min(5, parseNum(o.note) || 0),
-    source: o.source || "", ingredients: ings,
+    source: o.source || "", lien: okUrl(o.lien) ? o.lien.trim() : null, ingredients: ings,
     etapes: (o.etapes || []).map(String).filter(Boolean), notes: o.notes || "",
     photo: null, original: null, favori: false, cree: Date.now(), modifie: Date.now()
   };
@@ -419,6 +427,7 @@ function toggleMenu(){
   $("#layer").innerHTML = `<div class="sheet" style="background:transparent" onclick="closeLayer()"></div>
     <div class="menu">
       <button onclick="openPaste()">📸 Coller une recette de Claude</button>
+      <button onclick="openLink()">🔗 Depuis un lien internet</button>
       <button onclick="go('/edit')">✍️ Écrire une recette</button>
     </div>`;
 }
@@ -444,6 +453,7 @@ function viewRecipe(r){
     <h1 class="rtitle">${esc(r.titre)}</h1>
     <div class="cat">${esc(c[1])}</div>
     ${r.source ? `<div class="source">${esc(r.source)}</div>` : ""}
+    ${okUrl(r.lien) ? `<a class="srclink" href="${esc(r.lien)}" target="_blank" rel="noopener">Voir la recette sur le site ↗</a>` : ""}
     <div class="rates"><div>Difficulté ${stars(r.id, "difficulte", r.difficulte || 0)}</div><div>Évaluation ${stars(r.id, "note", r.note || 0)}</div></div>
     <div class="meta">
       ${r.preparation ? `<span>⏲ Préparation ${esc(r.preparation)}</span>` : ""}
@@ -596,7 +606,7 @@ async function toggleFav(id){ const r = byId(id); r.favori = !r.favori; await sa
 async function shareRecipe(id){
   const r = { ...byId(id) }; delete r.photo; delete r.original;
   const txt = JSON.stringify({ titre: r.titre, categorie: catOf(r.categorie)[1], parts: r.parts, preparation: r.preparation,
-    cuisson: r.cuisson, four: r.four, source: r.source, ingredients: r.ingredients, etapes: r.etapes, notes: r.notes });
+    cuisson: r.cuisson, four: r.four, source: r.source, lien: r.lien, ingredients: r.ingredients, etapes: r.etapes, notes: r.notes });
   if (navigator.share) { try { await navigator.share({ title: r.titre, text: txt }); return; } catch(e){ if (e.name === "AbortError") return; } }
   if (await copyText(txt)) toast("Recette copiée : collez-la dans l'appli de l'autre téléphone");
 }
@@ -613,9 +623,32 @@ function openPaste(){
   </div></div>`;
 }
 async function copyPrompt(){ if (await copyText(PROMPT)) toast("Consigne copiée"); }
+function openLink(){
+  const saved = LS.get("pendingUrl") || "";
+  $("#layer").innerHTML = sheet(`<h2 style="font-size:24px">Recette depuis un lien</h2>
+    <p class="hint" style="font-size:15px">1. Collez l'adresse de la recette.<br>2. Ouvrez Claude : il va lire la page et préparer la fiche.<br>3. Copiez sa réponse et collez-la ici.</p>
+    <label>Adresse de la recette</label><input type="text" id="lk-u" inputmode="url" autocapitalize="off" placeholder="https://…" value="${esc(saved)}">
+    <button class="btn primary" style="width:100%;margin-top:12px" id="lk-open">Ouvrir Claude avec ce lien</button>
+    <button class="btn" style="width:100%;margin-top:8px" id="lk-copy">📋 Copier la consigne</button>
+    <label>Réponse de Claude</label>
+    <textarea id="paste" placeholder="Collez ici le texte renvoyé par Claude…"></textarea>
+    <button class="btn primary" style="width:100%;margin-top:14px" onclick="doPaste()">Mettre en page la recette</button>`);
+  const get = () => { const u = $("#lk-u").value.trim(); if (!okUrl(u)) { toast("Collez une adresse qui commence par https://"); return null; } LS.set("pendingUrl", u); return u; };
+  $("#lk-open").onclick = async () => {
+    const u = get(); if (!u) return;
+    const pr = linkPrompt(u);
+    await copyText(pr);
+    window.open("https://claude.ai/new?q=" + encodeURIComponent(pr), "_blank");
+    toast("Consigne copiée : si Claude ne l'affiche pas, collez-la");
+  };
+  $("#lk-copy").onclick = async () => { const u = get(); if (u && await copyText(linkPrompt(u))) toast("Consigne copiée : collez-la dans Claude"); };
+}
 async function doPaste(){
   try {
     const r = recipeFromPaste($("#paste").value);
+    const pend = LS.get("pendingUrl");
+    if (!r.lien && $("#lk-u") && okUrl(pend)) r.lien = pend;
+    if ($("#lk-u")) LS.set("pendingUrl", "");
     await save(r); toast("Recette ajoutée ✨"); go("/r/" + r.id);
   } catch(e) { toast(e.message.includes("JSON") || e instanceof SyntaxError ? "Le texte collé est incomplet. Recopiez toute la réponse de Claude." : e.message); }
 }
@@ -640,6 +673,7 @@ function viewEdit(r){
       <div><label>Cuisson</label><input type="text" id="e-cuis" value="${esc(r.cuisson)}" placeholder="25 min"></div></div>
     <label>Moule de la recette</label>${mouleFields("em", r.moule)}
     <label>Origine de la recette</label><input type="text" id="e-src" value="${esc(r.source)}" placeholder="La recette de mamie">
+    <label>Lien internet</label><input type="text" id="e-lien" inputmode="url" value="${esc(r.lien || "")}" placeholder="https://…">
     <label>Ingrédients</label><textarea id="e-ing" placeholder="Pâte :&#10;250 g farine&#10;125 g beurre&#10;&#10;Crème :&#10;3 œufs">${esc(ingToText(r.ingredients))}</textarea>
     <div class="hint">Un ingrédient par ligne. Une ligne qui finit par « : » crée un groupe (Pâte :, Crème :…).</div>
     <label>Étapes</label><textarea id="e-steps" style="min-height:200px" placeholder="Une étape par ligne">${esc((r.etapes || []).join("\n"))}</textarea>
@@ -658,7 +692,7 @@ function viewEdit(r){
     const titre = $("#e-titre").value.trim();
     if (!titre) return toast("Donnez un titre à la recette");
     Object.assign(r, { titre, categorie: $("#e-cat").value, parts: parseNum($("#e-parts").value), four: $("#e-four").value.trim(),
-      preparation: $("#e-prep").value.trim(), cuisson: $("#e-cuis").value.trim(), source: $("#e-src").value.trim(),
+      preparation: $("#e-prep").value.trim(), cuisson: $("#e-cuis").value.trim(), source: $("#e-src").value.trim(), lien: okUrl($("#e-lien").value) ? $("#e-lien").value.trim() : null,
       ingredients: textToIng($("#e-ing").value), etapes: $("#e-steps").value.split("\n").map(s => s.trim()).filter(Boolean),
       notes: $("#e-notes").value.trim(), moule: readMoule("em"), photo: draftImgs.photo, original: draftImgs.original });
     await save(r); S.current = null; toast("Enregistré"); go("/r/" + r.id);
