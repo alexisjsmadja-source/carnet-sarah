@@ -110,6 +110,12 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.01em;margin:0
 .sortrow label{margin:0}
 .sortrow select{width:auto;padding:6px 10px;font-size:14px;border-radius:10px}
 .srclink{display:inline-block;margin-top:6px;color:var(--accent);font-size:15px}
+.tm{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tm span{background:#2E7D6B;color:#fff;border-radius:8px;padding:4px 9px;font-size:13px;font-weight:600}
+.tm.big{gap:10px;margin-top:18px}
+.tm.big span{font-size:20px;padding:10px 14px;border-radius:12px}
+.tmtag{background:#2E7D6B;color:#fff;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600}
+.btn.tmb{background:#2E7D6B;color:#fff}
 .notes{font-family:var(--serif);font-style:italic;white-space:pre-wrap}
 .orig img{width:100%;border-radius:12px;margin-top:8px}
 /* forms */
@@ -148,7 +154,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 <script>
 "use strict";
 const APP_NAME = "Le Carnet de Sarah";
-const VERSION = "1.3";
+const VERSION = "1.4";
 
 const CATS = [
   ["gateaux","Gâteaux","🎂"],["tartes","Tartes","🥧"],["biscuits","Biscuits & petits gâteaux","🍪"],
@@ -464,6 +470,7 @@ function viewRecipe(r){
     <div class="actions">
       ${r.etapes && r.etapes.length ? `<button class="btn primary" onclick="openCook('${r.id}',0)">👩‍🍳 Mode cuisine</button>
       <button class="btn" onclick="openPlan('${r.id}')">🕒 Planifier</button>` : ""}
+      ${r.etapes && r.etapes.length ? `<button class="btn tmb" onclick="${r.thermomix ? `openTmCook('${r.id}',0)` : `openThermo('${r.id}')`}">Thermomix</button>` : ""}
       <button class="btn" onclick="go('/edit/${r.id}')">Modifier</button>
       <button class="btn" onclick="shareRecipe('${r.id}')">Partager</button>
     </div>
@@ -474,6 +481,9 @@ function viewRecipe(r){
       ${factor !== 1 ? `<div class="adj">${esc(S.adjLabel || "Quantités ajustées")} · <button onclick="resetAdj()">revenir à la recette d'origine</button></div>` : ""}
       ${ings || '<p class="hint">Aucun ingrédient.</p>'}</div>
     ${r.etapes && r.etapes.length ? `<div class="section"><h2>Préparation</h2><ol class="steps">${r.etapes.map(e => `<li><span>${esc(e)}${chipsHTML(ingsInStep(r, e, factor))}</span></li>`).join("")}</ol></div>` : ""}
+    ${r.thermomix ? `<div class="section"><h2>Version Thermomix <button class="tool" onclick="openThermo('${r.id}')">Refaire</button></h2>
+      <ol class="steps">${r.thermomix.etapes.map(e => `<li><span>${esc(e.texte)}${tmBadges(e)}</span></li>`).join("")}</ol>
+      ${r.thermomix.notes ? `<div class="notes" style="margin-top:8px">${esc(r.thermomix.notes)}</div>` : ""}</div>` : ""}
     ${r.notes ? `<div class="section"><h2>Notes</h2><div class="notes">${esc(r.notes)}</div></div>` : ""}
     ${r.original ? `<div class="section orig"><h2>La recette d'origine</h2><img src="${r.original}" alt="Recette manuscrite"></div>` : ""}
   </div>`;
@@ -708,6 +718,84 @@ function pickInner(k){
   return (img ? `<img src="${img}" alt="">` : "") +
     `<button class="btn" onclick="$('#f-${k}').click()">${img ? "Changer" : "📷 Ajouter une photo"}</button>` +
     (img ? `<button class="btn" onclick="draftImgs['${k}']=null;$('#pk-${k}').innerHTML=pickInner('${k}')">Retirer</button>` : "");
+}
+
+/* ---------- Thermomix ---------- */
+function thermoPrompt(r){
+  const rec = { titre: r.titre, parts: r.parts, four: r.four, moule: r.moule, ingredients: r.ingredients, etapes: r.etapes, notes: r.notes };
+  return `Adapte cette recette de pâtisserie pour le Thermomix (TM6), pour mon appli « ${APP_NAME} ».
+Réponds UNIQUEMENT avec un bloc JSON, sans autre texte, au format suivant :
+{
+  "thermomix": {
+    "etapes": [
+      { "texte": "Mettre 100 g de beurre et 80 g de sucre dans le bol, puis mélanger.", "temps": "2 min", "temperature": "37 °C", "vitesse": "3", "sens_inverse": false, "mode": null }
+    ],
+    "notes": "Remarques utiles"
+  }
+}
+Règles : utilise les vrais réglages du Thermomix (vitesses de 0,5 à 10 ou « Turbo », températures de 37 °C à 120 °C ou « Varoma », sens inverse pour mélanger délicatement sans broyer, modes comme « Pétrin » ou « Mijotage ») ; une étape par manipulation, en citant dans le texte les ingrédients et leurs quantités ; garde les quantités de la recette et n'invente pas d'ingrédient ; les étapes à faire hors du Thermomix (cuisson au four, repos, montage) restent dans la liste avec température, vitesse et mode à null (« temps » peut indiquer la durée d'un repos ou d'une cuisson) ; signale dans les notes si les quantités dépassent la capacité du bol (2,2 L) ; un champ sans objet vaut null.
+
+Recette :
+${JSON.stringify(rec)}`;
+}
+function thermoFromPaste(txt){
+  const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
+  if (a < 0 || b < a) throw new Error("Je ne trouve pas la version Thermomix dans le texte collé.");
+  let o = JSON.parse(txt.slice(a, b + 1)); o = o.thermomix || o;
+  const val = v => v == null || v === "" ? null : String(v);
+  const et = (o.etapes || []).map(e => typeof e === "string" ? { texte: e } : {
+    texte: String(e.texte || ""), temps: val(e.temps), temp: val(e.temperature ?? e.temp),
+    vitesse: val(e.vitesse), inverse: !!(e.sens_inverse || e.inverse), mode: val(e.mode) }).filter(e => e.texte);
+  if (!et.length) throw new Error("Aucune étape Thermomix trouvée.");
+  return { etapes: et, notes: o.notes || "", cree: Date.now() };
+}
+function tmBadges(e, big){
+  const b = [];
+  if (e.temps) b.push("⏱ " + e.temps);
+  if (e.temp) b.push("🌡 " + e.temp);
+  if (e.vitesse) b.push(/turbo/i.test(e.vitesse) ? "Turbo" : "Vitesse " + e.vitesse.replace(/^vitesse\s*/i, ""));
+  if (e.inverse) b.push("↺ Sens inverse");
+  if (e.mode) b.push(e.mode);
+  return b.length ? `<div class="tm ${big ? "big" : ""}">${b.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : "";
+}
+function openThermo(id){
+  const r = byId(id);
+  $("#layer").innerHTML = sheet(`<h2 style="font-size:24px">Version Thermomix</h2>
+    <p class="hint" style="font-size:15px">1. Ouvrez Claude : il adapte la recette avec les réglages du Thermomix (temps, température, vitesse, sens inverse…).<br>2. Copiez sa réponse et collez-la ici.</p>
+    <button class="btn tmb" style="width:100%;margin-top:6px" id="tm-open">Ouvrir Claude avec cette recette</button>
+    <button class="btn" style="width:100%;margin-top:8px" id="tm-copy">📋 Copier la consigne</button>
+    <label>Réponse de Claude</label>
+    <textarea id="tm-paste" placeholder="Collez ici le texte renvoyé par Claude…"></textarea>
+    <button class="btn tmb" style="width:100%;margin-top:14px" id="tm-go">Enregistrer la version Thermomix</button>`);
+  $("#tm-open").onclick = async () => {
+    const pr = thermoPrompt(r); await copyText(pr);
+    window.open("https://claude.ai/new?q=" + encodeURIComponent(pr), "_blank");
+    toast("Consigne copiée : si Claude ne l'affiche pas, collez-la");
+  };
+  $("#tm-copy").onclick = async () => { if (await copyText(thermoPrompt(r))) toast("Consigne copiée : collez-la dans Claude"); };
+  $("#tm-go").onclick = async () => {
+    try { r.thermomix = thermoFromPaste($("#tm-paste").value); await save(r); closeLayer(); viewRecipe(r); toast("Version Thermomix enregistrée ✨"); }
+    catch(e) { toast(e instanceof SyntaxError ? "Le texte collé est incomplet. Recopiez toute la réponse de Claude." : e.message); }
+  };
+}
+function openTmCook(id, i){
+  const r = byId(id), st = r.thermomix.etapes, n = st.length; i = Math.max(0, Math.min(n - 1, i));
+  keepAwake(true);
+  const e = st[i], d = e.temps ? findDuration(e.temps) : null;
+  $("#layer").innerHTML = `<div class="cook">
+    <div class="bar"><button class="back" onclick="closeCook()">✕ Fermer</button><span class="tmtag">Thermomix</span></div>
+    <div class="prog"><i style="width:${((i + 1) / n) * 100}%;background:#2E7D6B"></i></div>
+    <div class="body">
+      <div class="num">Étape ${i + 1} sur ${n}</div>
+      <div class="txt">${esc(e.texte)}</div>
+      ${tmBadges(e, true)}
+      ${(S.factor || 1) !== 1 ? `<p class="hint">Les quantités écrites ici sont celles de la recette d'origine.</p>` : ""}
+      ${d ? `<button class="timerbtn" onclick="startTimer(${d.sec}, '${esc(r.titre).replace(/'/g, "\\'")} · Thermomix ${i + 1}')">⏱ Lancer un minuteur de ${esc(d.label)}</button>` : ""}
+    </div>
+    <div class="nav">
+      <button ${i === 0 ? 'style="visibility:hidden"' : ""} onclick="openTmCook('${id}', ${i - 1})">‹ Précédente</button>
+      ${i < n - 1 ? `<button class="next" style="background:#2E7D6B;color:#fff" onclick="openTmCook('${id}', ${i + 1})">Suivante ›</button>` : `<button class="next" style="background:#2E7D6B;color:#fff" onclick="closeCook();toast('Bonne dégustation ! 🍰')">Terminé ✓</button>`}
+    </div></div>`;
 }
 
 /* ---------- Mode cuisine ---------- */
