@@ -116,6 +116,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.01em;margin:0
 .tm.big span{font-size:20px;padding:10px 14px;border-radius:12px}
 .tmtag{background:#2E7D6B;color:#fff;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600}
 .btn.tmb{background:#2E7D6B;color:#fff}
+b.sc{color:var(--accent)}
 .notes{font-family:var(--serif);font-style:italic;white-space:pre-wrap}
 .orig img{width:100%;border-radius:12px;margin-top:8px}
 /* forms */
@@ -154,7 +155,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 <script>
 "use strict";
 const APP_NAME = "Le Carnet de Sarah";
-const VERSION = "1.4";
+const VERSION = "1.5";
 
 const CATS = [
   ["gateaux","Gâteaux","🎂"],["tartes","Tartes","🥧"],["biscuits","Biscuits & petits gâteaux","🍪"],
@@ -482,7 +483,7 @@ function viewRecipe(r){
       ${ings || '<p class="hint">Aucun ingrédient.</p>'}</div>
     ${r.etapes && r.etapes.length ? `<div class="section"><h2>Préparation</h2><ol class="steps">${r.etapes.map(e => `<li><span>${esc(e)}${chipsHTML(ingsInStep(r, e, factor))}</span></li>`).join("")}</ol></div>` : ""}
     ${r.thermomix ? `<div class="section"><h2>Version Thermomix <button class="tool" onclick="openThermo('${r.id}')">Refaire</button></h2>
-      <ol class="steps">${r.thermomix.etapes.map(e => `<li><span>${esc(e.texte)}${tmBadges(e)}</span></li>`).join("")}</ol>
+      <ol class="steps">${r.thermomix.etapes.map(e => `<li><span>${scaleText(e.texte, factor, r)}${tmBadges(e)}</span></li>`).join("")}</ol>
       ${r.thermomix.notes ? `<div class="notes" style="margin-top:8px">${esc(r.thermomix.notes)}</div>` : ""}</div>` : ""}
     ${r.notes ? `<div class="section"><h2>Notes</h2><div class="notes">${esc(r.notes)}</div></div>` : ""}
     ${r.original ? `<div class="section orig"><h2>La recette d'origine</h2><img src="${r.original}" alt="Recette manuscrite"></div>` : ""}
@@ -749,6 +750,30 @@ function thermoFromPaste(txt){
   if (!et.length) throw new Error("Aucune étape Thermomix trouvée.");
   return { etapes: et, notes: o.notes || "", cree: Date.now() };
 }
+/* Recalcule les quantités écrites dans un texte (ex. « 100 g de sucre », « 4 jaunes ») ; renvoie du HTML */
+const METRIC = new Set(["g","kg","mg","ml","cl","dl","l"]);
+const COUNT_U = /^(sachets?|pinc[ée]es?|gousses?|feuilles?|cubes?|verres?|cuill[èe]res?|c\.?|cs|cc|càs|càc|tasses?|bouchons?)$/i;
+const NOT_ING = /^(min|minutes?|mn|s|sec|secondes?|h|heures?|fois|vitesse|étapes?|parts?|cm|mm|jours?|nuits?)$/i;
+function scaleText(text, factor, r){
+  if (!factor || Math.abs(factor - 1) < 1e-9) return esc(text);
+  const heads = new Set();
+  (r.ingredients || []).forEach(g => g.items.forEach(i => { const w = words(i.nom); if (w[0]) heads.add(w[0]); }));
+  const re = /(\d+(?:[.,]\d+)?|[½¼¾])\s*([A-Za-zÀ-ÿœæ][A-Za-zÀ-ÿœæ'’.]*)/g;
+  let out = "", last = 0, m;
+  while ((m = re.exec(text))) {
+    const before = text.slice(Math.max(0, m.index - 1), m.index);
+    if (/[\d.,\/]/.test(before)) continue;
+    const num = parseNum(m[1]), w = m[2], wl = w.toLowerCase().replace(/\.$/, "");
+    let rep = null;
+    if (METRIC.has(wl)) rep = fmtQ(num, wl, factor);
+    else if (COUNT_U.test(w)) rep = fmtQ(num, "", factor) + " " + w;
+    else if (!NOT_ING.test(wl) && heads.has(words(w)[0])) rep = fmtQ(num, "", factor) + " " + w;
+    if (rep == null) continue;
+    out += esc(text.slice(last, m.index)) + `<b class="sc">${esc(rep)}</b>`;
+    last = m.index + m[0].length;
+  }
+  return out + esc(text.slice(last));
+}
 function tmBadges(e, big){
   const b = [];
   if (e.temps) b.push("⏱ " + e.temps);
@@ -787,9 +812,9 @@ function openTmCook(id, i){
     <div class="prog"><i style="width:${((i + 1) / n) * 100}%;background:#2E7D6B"></i></div>
     <div class="body">
       <div class="num">Étape ${i + 1} sur ${n}</div>
-      <div class="txt">${esc(e.texte)}</div>
+      <div class="txt">${scaleText(e.texte, S.factor || 1, r)}</div>
       ${tmBadges(e, true)}
-      ${(S.factor || 1) !== 1 ? `<p class="hint">Les quantités écrites ici sont celles de la recette d'origine.</p>` : ""}
+      ${(S.factor || 1) !== 1 ? `<p class="hint">Quantités ajustées (en couleur). Les temps et réglages restent ceux de la recette d'origine : surveillez${(S.factor || 1) > 1 ? ", et vérifiez que le bol (2,2 L) ne déborde pas" : ""}.</p>` : ""}
       ${d ? `<button class="timerbtn" onclick="startTimer(${d.sec}, '${esc(r.titre).replace(/'/g, "\\'")} · Thermomix ${i + 1}')">⏱ Lancer un minuteur de ${esc(d.label)}</button>` : ""}
     </div>
     <div class="nav">
