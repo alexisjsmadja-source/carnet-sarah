@@ -125,6 +125,9 @@ input[type=text],input[type=number],select,textarea{width:100%;border:1px solid 
 textarea{min-height:140px;resize:vertical;line-height:1.5}
 input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ckline{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;width:100%;text-align:left;padding:11px 2px;border-bottom:1px solid var(--line);font-size:16px}
+.ckline::after{content:"Copier";flex:none;color:var(--muted);font-size:13px;padding-top:2px}
+.ckline.ok::after{content:"✓ Copié";color:#2E7D6B;font-weight:600}
 .hint{font-size:13px;color:var(--muted);margin-top:5px}
 .pick{display:flex;gap:10px;align-items:center}
 .pick img{width:64px;height:64px;object-fit:cover;border-radius:10px}
@@ -155,7 +158,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 <script>
 "use strict";
 const APP_NAME = "Le Carnet de Sarah";
-const VERSION = "1.5";
+const VERSION = "1.6";
 
 const CATS = [
   ["gateaux","Gâteaux","🎂"],["tartes","Tartes","🥧"],["biscuits","Biscuits & petits gâteaux","🍪"],
@@ -483,6 +486,7 @@ function viewRecipe(r){
       ${ings || '<p class="hint">Aucun ingrédient.</p>'}</div>
     ${r.etapes && r.etapes.length ? `<div class="section"><h2>Préparation</h2><ol class="steps">${r.etapes.map(e => `<li><span>${esc(e)}${chipsHTML(ingsInStep(r, e, factor))}</span></li>`).join("")}</ol></div>` : ""}
     ${r.thermomix ? `<div class="section"><h2>Version Thermomix <button class="tool" onclick="openThermo('${r.id}')">Refaire</button></h2>
+      <div class="tools"><button class="tool" onclick="openCookidoo('${r.id}')">📋 Copier pour Cookidoo</button></div>
       <ol class="steps">${r.thermomix.etapes.map(e => `<li><span>${scaleText(e.texte, factor, r)}${tmBadges(e)}</span></li>`).join("")}</ol>
       ${r.thermomix.notes ? `<div class="notes" style="margin-top:8px">${esc(r.thermomix.notes)}</div>` : ""}</div>` : ""}
     ${r.notes ? `<div class="section"><h2>Notes</h2><div class="notes">${esc(r.notes)}</div></div>` : ""}
@@ -802,6 +806,41 @@ function openThermo(id){
     try { r.thermomix = thermoFromPaste($("#tm-paste").value); await save(r); closeLayer(); viewRecipe(r); toast("Version Thermomix enregistrée ✨"); }
     catch(e) { toast(e instanceof SyntaxError ? "Le texte collé est incomplet. Recopiez toute la réponse de Claude." : e.message); }
   };
+}
+/* Textes à coller dans Cookidoo > Mes créations (l'import par lien y est réservé aux sites Vorwerk) */
+function cookidooText(r, factor){
+  const ings = (r.ingredients || []).flatMap(g => g.items.map(i => {
+    const q = fmtQ(i.qte, i.unite, factor), nom = String(i.nom || "").trim();
+    if (!q || !i.unite || /^(de |d['’])/i.test(nom)) return [q, nom].filter(Boolean).join(" ");
+    return q + (/^[aeiouyhàâéèêëîïôûœæ]/i.test(nom) ? " d'" : " de ") + nom;
+  })).filter(Boolean);
+  const plain = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent.replace(/\s+/g, " ").trim(); };
+  const norm = t => t.toLowerCase().replace(/\s+/g, "");
+  const steps = r.thermomix.etapes.map(e => {
+    const v = e.vitesse && (/turbo/i.test(e.vitesse) ? "Turbo" : "vitesse " + e.vitesse.replace(/^vitesse\s*/i, ""));
+    const t = plain(scaleText(e.texte, factor, r));
+    const set = [e.temps, e.temp && e.temp.replace(/\s+(?=°)/, ""), e.mode, e.inverse && "sens inverse", v].filter(Boolean);
+    if (!set.length || set.every(x => norm(t).includes(norm(x)))) return t;
+    return t.replace(/[.\s]+$/, "") + " (" + set.join("/") + ").";
+  });
+  return { ings, steps };
+}
+function openCookidoo(id){
+  const r = byId(id), { ings, steps } = cookidooText(r, S.current === id ? S.factor : 1);
+  const lines = (a, k) => a.map((t, i) => `<button class="ckline" data-k="${k}" data-i="${i}"><span>${esc(t)}</span></button>`).join("");
+  $("#layer").innerHTML = sheet(`<h2 style="font-size:24px">Copier pour Cookidoo</h2>
+    <p class="hint" style="font-size:15px">Dans Cookidoo, ouvrez Mes créations et créez une recette. Copiez tout d'un coup, ou touchez une ligne pour ne copier qu'elle.</p>
+    <button class="ckline" data-k="t" data-i="0"><b>${esc(r.titre)}</b></button>
+    <h3 style="margin-top:20px">Ingrédients</h3>
+    <button class="btn tmb" style="width:100%;margin:10px 0 4px" id="ck-ing">Copier tous les ingrédients</button>${lines(ings, "i")}
+    <h3 style="margin-top:22px">Étapes</h3>
+    <button class="btn tmb" style="width:100%;margin:10px 0 4px" id="ck-st">Copier toutes les étapes</button>${lines(steps, "s")}
+    <button class="btn" style="width:100%;margin-top:18px" onclick="closeLayer()">Fermer</button>`);
+  const src = { t: [r.titre], i: ings, s: steps };
+  const cp = async (txt, msg) => { const ok = await copyText(txt); toast(ok ? msg : "La copie n'a pas marché, réessayez"); return ok; };
+  $("#ck-ing").onclick = () => cp(ings.join("\n"), "Ingrédients copiés");
+  $("#ck-st").onclick = () => cp(steps.join("\n"), "Étapes copiées");
+  document.querySelectorAll(".ckline").forEach(b => b.onclick = async () => { if (await cp(src[b.dataset.k][+b.dataset.i], "Ligne copiée")) b.classList.add("ok"); });
 }
 function openTmCook(id, i){
   const r = byId(id), st = r.thermomix.etapes, n = st.length; i = Math.max(0, Math.min(n - 1, i));
