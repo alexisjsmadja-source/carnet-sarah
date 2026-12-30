@@ -158,7 +158,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 <script>
 "use strict";
 const APP_NAME = "Le Carnet de Sarah";
-const VERSION = "1.6";
+const VERSION = "1.7";
 
 const CATS = [
   ["gateaux","Gâteaux","🎂"],["tartes","Tartes","🥧"],["biscuits","Biscuits & petits gâteaux","🍪"],
@@ -475,6 +475,7 @@ function viewRecipe(r){
       ${r.etapes && r.etapes.length ? `<button class="btn primary" onclick="openCook('${r.id}',0)">👩‍🍳 Mode cuisine</button>
       <button class="btn" onclick="openPlan('${r.id}')">🕒 Planifier</button>` : ""}
       ${r.etapes && r.etapes.length ? `<button class="btn tmb" onclick="${r.thermomix ? `openTmCook('${r.id}',0)` : `openThermo('${r.id}')`}">Thermomix</button>` : ""}
+      <button class="btn" onclick="openCookidoo('${r.id}')">📋 Copier pour Cookidoo</button>
       <button class="btn" onclick="go('/edit/${r.id}')">Modifier</button>
       <button class="btn" onclick="shareRecipe('${r.id}')">Partager</button>
     </div>
@@ -486,7 +487,6 @@ function viewRecipe(r){
       ${ings || '<p class="hint">Aucun ingrédient.</p>'}</div>
     ${r.etapes && r.etapes.length ? `<div class="section"><h2>Préparation</h2><ol class="steps">${r.etapes.map(e => `<li><span>${esc(e)}${chipsHTML(ingsInStep(r, e, factor))}</span></li>`).join("")}</ol></div>` : ""}
     ${r.thermomix ? `<div class="section"><h2>Version Thermomix <button class="tool" onclick="openThermo('${r.id}')">Refaire</button></h2>
-      <div class="tools"><button class="tool" onclick="openCookidoo('${r.id}')">📋 Copier pour Cookidoo</button></div>
       <ol class="steps">${r.thermomix.etapes.map(e => `<li><span>${scaleText(e.texte, factor, r)}${tmBadges(e)}</span></li>`).join("")}</ol>
       ${r.thermomix.notes ? `<div class="notes" style="margin-top:8px">${esc(r.thermomix.notes)}</div>` : ""}</div>` : ""}
     ${r.notes ? `<div class="section"><h2>Notes</h2><div class="notes">${esc(r.notes)}</div></div>` : ""}
@@ -816,7 +816,7 @@ function cookidooText(r, factor){
   })).filter(Boolean);
   const plain = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent.replace(/\s+/g, " ").trim(); };
   const norm = t => t.toLowerCase().replace(/\s+/g, "");
-  const steps = r.thermomix.etapes.map(e => {
+  const steps = (r.thermomix ? r.thermomix.etapes : (r.etapes || []).map(t => ({ texte: t }))).map(e => {
     const v = e.vitesse && (/turbo/i.test(e.vitesse) ? "Turbo" : "vitesse " + e.vitesse.replace(/^vitesse\s*/i, ""));
     const t = plain(scaleText(e.texte, factor, r));
     const set = [e.temps, e.temp && e.temp.replace(/\s+(?=°)/, ""), e.mode, e.inverse && "sens inverse", v].filter(Boolean);
@@ -830,6 +830,8 @@ function openCookidoo(id){
   const lines = (a, k) => a.map((t, i) => `<button class="ckline" data-k="${k}" data-i="${i}"><span>${esc(t)}</span></button>`).join("");
   $("#layer").innerHTML = sheet(`<h2 style="font-size:24px">Copier pour Cookidoo</h2>
     <p class="hint" style="font-size:15px">Dans Cookidoo, ouvrez Mes créations et créez une recette. Copiez tout d'un coup, ou touchez une ligne pour ne copier qu'elle.</p>
+    ${r.thermomix ? "" : `<div class="notes" style="margin:12px 0">Cette recette n'a pas encore de version Thermomix : les étapes ci-dessous sont celles de la recette classique, sans réglages du robot.
+      <button class="btn tmb" style="width:100%;margin-top:10px" onclick="openThermo('${r.id}')">Créer d'abord la version Thermomix</button></div>`}
     <button class="ckline" data-k="t" data-i="0"><b>${esc(r.titre)}</b></button>
     <h3 style="margin-top:20px">Ingrédients</h3>
     <button class="btn tmb" style="width:100%;margin:10px 0 4px" id="ck-ing">Copier tous les ingrédients</button>${lines(ings, "i")}
